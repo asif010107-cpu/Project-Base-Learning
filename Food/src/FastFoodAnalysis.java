@@ -1,4 +1,5 @@
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public class FastFoodAnalysis {
@@ -8,13 +9,13 @@ public class FastFoodAnalysis {
         double riskScore, healthScore;
     }
 
-    static List<String> parseCsvLine(String line) {
+    static List<String> parseLine(String line, char sep) {
         List<String> out = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
         boolean inQuotes = false;
         for (char c : line.toCharArray()) {
             if (c == '"') inQuotes = !inQuotes;
-            else if (c == ',' && !inQuotes) { out.add(cur.toString().trim()); cur.setLength(0); }
+            else if (c == sep && !inQuotes) { out.add(cur.toString().trim()); cur.setLength(0); }
             else cur.append(c);
         }
         out.add(cur.toString().trim());
@@ -23,28 +24,29 @@ public class FastFoodAnalysis {
 
     static double num(List<String> c, int idx) {
         if (idx < 0 || idx >= c.size()) return 0.0;
-        String v = c.get(idx).trim();
+        String v = c.get(idx).trim().replace("\"", "");
         if (v.isEmpty() || v.equalsIgnoreCase("NA") || v.equalsIgnoreCase("null")) return 0.0;
         try { return Double.parseDouble(v); } catch (Exception e) { return 0.0; }
     }
 
     public static void main(String[] args) throws Exception {
         File csvFile = new File("Food/dataset/fastfood.csv");
-        if (!csvFile.exists()) {
-            System.out.println("ERROR: Food/dataset/fastfood.csv not found!");
-            return;
-        }
         List<Food> list = new ArrayList<>();
-        try (BufferedReader br = new BufferedReader(new FileReader(csvFile))) {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(csvFile), StandardCharsets.UTF_8))) {
             String header = br.readLine();
+            if (header == null) {
+                System.out.println("ERROR: fastfood.csv is empty (0 bytes)!");
+                return;
+            }
+            char sep = header.contains("\t") ? '\t' : (header.contains(";") ? ';' : ',');
             String line;
             while ((line = br.readLine()) != null) {
                 if (line.trim().isEmpty()) continue;
-                List<String> c = parseCsvLine(line);
-                if (c.size() < 14) continue;
+                List<String> c = parseLine(line, sep);
+                if (c.size() < 12) continue;
                 Food f = new Food();
-                f.restaurant = c.get(0);
-                f.item = c.get(1);
+                f.restaurant = c.get(0).replace("\"", "");
+                f.item = c.get(1).replace("\"", "");
                 f.calories = num(c, 2);
                 f.calFat = num(c, 3);
                 f.totalFat = num(c, 4);
@@ -59,7 +61,7 @@ public class FastFoodAnalysis {
                 f.vitA = num(c, 13);
                 f.vitC = num(c, 14);
                 f.calcium = num(c, 15);
-                f.salad = c.size() > 16 ? c.get(16) : "Other";
+                f.salad = c.size() > 16 ? c.get(16).replace("\"", "") : "Other";
                 list.add(f);
             }
         }
